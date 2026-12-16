@@ -72,6 +72,9 @@ In the Airflow UI, go to **Admin → Connections → + (Add)** and create a conn
 ### 4. Run the Pipeline
 Enable and trigger **`dbt_dag`** in the Airflow UI. Astronomer Cosmos automatically parses the dbt project and renders each dbt model and test as an individual Airflow task.
 
+### 5. Demo
+<img width="926" height="529" alt="image" src="https://github.com/user-attachments/assets/789b4d8d-2983-4bae-8403-0519ff79b8e2" />
+
 ---
 
 ## Key Highlights
