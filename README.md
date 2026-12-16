@@ -1,45 +1,80 @@
-Overview
-========
+# ELT Pipeline: dbt + Apache Airflow (Cosmos) + Snowflake
 
-Welcome to Astronomer! This project was generated after you ran 'astro dev init' using the Astronomer CLI. This readme describes the contents of the project, as well as how to run Apache Airflow on your local machine.
+An end-to-end modern ELT data pipeline orchestrated with **Apache Airflow** and **Astronomer Cosmos**, transforming raw data in **Snowflake** using **dbt (data build tool)**.
 
-Project Contents
-================
+---
 
-Your Astro project contains the following files and folders:
+## Architecture
 
-- dags: This folder contains the Python files for your Airflow Dags. By default, this directory includes one example Dag:
-    - `example_astronauts`: This Dag shows a simple ETL pipeline example that queries the list of astronauts currently in space from the Open Notify API and prints a statement for each astronaut. The Dag uses the TaskFlow API to define tasks in Python, and dynamic task mapping to dynamically print a statement for each astronaut. For more on how this Dag works, see our [Getting started tutorial](https://www.astronomer.io/docs/learn/get-started-with-airflow).
-- Dockerfile: This file contains a versioned Astro Runtime Docker image that provides a differentiated Airflow experience. If you want to execute other commands or overrides at runtime, specify them here.
-- include: This folder contains any additional files that you want to include as part of your project. It is empty by default.
-- packages.txt: Install OS-level packages needed for your project by adding them to this file. It is empty by default.
-- requirements.txt: Install Python packages needed for your project by adding them to this file. It is empty by default.
-- plugins: Add custom or community plugins for your project to this file. It is empty by default.
-- airflow_settings.yaml: Use this local-only file to specify Airflow Connections, Variables, and Pools instead of entering them in the Airflow UI as you develop Dags in this project.
+```text
+Snowflake (Raw Data)
+        │
+        ▼
+  dbt Transformations (Staging → Marts + Data Quality Tests)
+        │
+        ▼
+Apache Airflow + Astronomer Cosmos (Automated Daily Orchestration in Docker)
+```
 
-Deploy Your Project Locally
-===========================
+---
 
-Start Airflow on your local machine by running 'astro dev start'.
+## Tech Stack
 
-This command will spin up five Docker containers on your machine, each for a different Airflow component:
+- **Data Warehouse:** Snowflake
+- **Transformation & Testing:** dbt (`dbt-snowflake`)
+- **Orchestration:** Apache Airflow & Astronomer Cosmos (`DbtDag`)
+- **Containerization:** Docker & Astro CLI
 
-- Postgres: Airflow's Metadata Database
-- Scheduler: The Airflow component responsible for monitoring and triggering tasks
-- Dag Processor: The Airflow component responsible for parsing Dags
-- API Server: The Airflow component responsible for serving the Airflow UI and API
-- Triggerer: The Airflow component responsible for triggering deferred tasks
+---
 
-When all five containers are ready the command will open the browser to the Airflow UI at http://localhost:8080/. You should also be able to access your Postgres Database at 'localhost:5432/postgres' with username 'postgres' and password 'postgres'.
+## Project Structure
 
-Note: If you already have either of the above ports allocated, you can either [stop your existing Docker containers or change the port](https://www.astronomer.io/docs/astro/cli/troubleshoot-locally#ports-are-not-available-for-my-local-airflow-webserver).
+```text
+dbt-airflow-snowflake-etl/
+├── dags/
+│   ├── dbt/
+│   │   └── data_pipeline_project/   # dbt project (models, macros, tests, dbt_project.yml)
+│   └── dbt_dag.py                   # Cosmos DbtDag orchestrating dbt models in Airflow
+├── Dockerfile                       # Sets up isolated dbt virtual environment (dbt_venv)
+├── requirements.txt                 # Astronomer Cosmos & Snowflake Airflow provider
+└── README.md
+```
 
-Deploy Your Project to Astronomer
-=================================
+---
 
-If you have an Astronomer account, pushing code to a Deployment on Astronomer is simple. For deploying instructions, refer to Astronomer documentation: https://www.astronomer.io/docs/astro/deploy-code/
+## Quick Start
 
-Contact
-=======
+### Prerequisites
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/)
+- [Astro CLI](https://www.astronomer.io/docs/astro/cli/install-cli)
+- A [Snowflake](https://www.snowflake.com/) account with a database (`dbt_db`) and schema (`dbt_schema`)
 
-The Astronomer CLI is maintained with love by the Astronomer team. To report a bug or suggest a change, reach out to our support.
+### 1. Clone the repository
+```bash
+git clone https://github.com/tuandnguyen99/dbt-airflow-snowflake-etl.git
+cd dbt-airflow-snowflake-etl
+```
+
+### 2. Start Airflow locally
+```bash
+astro dev start
+```
+Once running, open the Airflow UI at `http://localhost:8080`.
+
+### 3. Configure Snowflake Connection
+In the Airflow UI, go to **Admin → Connections → + (Add)** and create a connection with:
+- **Connection Id:** `snowflake_conn`
+- **Connection Type:** `Snowflake`
+- **Login / Password / Account / Warehouse / Role:** Your Snowflake credentials
+- **Schema:** `dbt_schema`
+- **Database:** `dbt_db`
+
+### 4. Run the Pipeline
+Enable and trigger **`dbt_dag`** in the Airflow UI. Astronomer Cosmos automatically parses the dbt project and renders each dbt model and test as an individual Airflow task.
+
+---
+
+## Key Highlights
+
+- **Isolated dbt environment:** `dbt-snowflake` runs inside a dedicated virtual environment (`dbt_venv`) defined in the `Dockerfile` to avoid dependency conflicts with Airflow.
+- **Model-level visibility:** Using Astronomer Cosmos, every dbt model and test is exposed as a native Airflow task with full lineage, retry, and logging support.
