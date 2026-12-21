@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: fct_orders
+    columns:
+      - name: order_key
+        tests:
+          - unique
+          - not_null              # Tránh nhân đôi doanh thu (fan-out)
+      - name: status_code
+        tests:
+          - accepted_values:
+              values: ['F', 'O', 'P']   # Đảm bảo Donut chart không có mã rác
+      - name: order_date
+        tests:
+          - not_null              # Đảm bảo join DIM_DATE không mất dòng

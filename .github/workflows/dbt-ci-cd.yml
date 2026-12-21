@@ -1,0 +1,59 @@
+name: dbt Snowflake CI/CD Pipeline
+
+on:
+  pull_request:
+    branches: [ main ]        # Tự động chạy CI khi mở PR từ feat/* vào main
+  push:
+    branches: [ main ]        # Tự động chạy CD sau khi merge feat/* vào main
+
+jobs:
+  # JOB 1: CI — Kiểm thử trên schema tạm (DBT_CI_PR_*) khi có PR vào main
+  dbt-ci-test:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+      SNOWFLAKE_ROLE: ACCOUNTADMIN
+      SNOWFLAKE_WAREHOUSE: COMPUTE_WH
+      SNOWFLAKE_DATABASE: DBT_DB
+      SNOWFLAKE_SCHEMA: DBT_CI_PR_${{ github.event.pull_request.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cài dbt-snowflake
+        run: pip install dbt-snowflake
+      - name: Chạy dbt build & test trên schema CI
+        run: |
+          cd dags/dbt/data_pipeline_project
+          dbt deps
+          dbt build --target ci --profiles-dir .
+
+  # JOB 2: CD — Deploy lên DBT_SCHEMA (Production) khi merge vào main
+  dbt-cd-deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SNOWFLAKE_ACCOUNT: ${{ secrets.SNOWFLAKE_ACCOUNT }}
+      SNOWFLAKE_USER: ${{ secrets.SNOWFLAKE_USER }}
+      SNOWFLAKE_PASSWORD: ${{ secrets.SNOWFLAKE_PASSWORD }}
+      SNOWFLAKE_ROLE: ACCOUNTADMIN
+      SNOWFLAKE_WAREHOUSE: COMPUTE_WH
+      SNOWFLAKE_DATABASE: DBT_DB
+      SNOWFLAKE_SCHEMA: DBT_SCHEMA
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Cài dbt-snowflake
+        run: pip install dbt-snowflake
+      - name: Deploy Production Models & Data Quality Tests
+        run: |
+          cd dags/dbt/data_pipeline_project
+          dbt deps
+          dbt run --target prod --profiles-dir .
+          dbt test --target prod --profiles-dir .
