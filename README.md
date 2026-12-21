@@ -9,6 +9,7 @@
 An end-to-end **Modern Data Stack** project featuring automated **CI/CD** with **GitHub Actions**, modular SQL transformations & data quality testing with **dbt Core**, daily orchestration via **Apache Airflow & Astronomer Cosmos**, cloud warehousing on **Snowflake** (TPC-H dataset), and a live **Hybrid Executive + Analytical Dashboard** on **Microsoft Power BI / Fabric**.
 
 > **Live Interactive Dashboard:**
+>
 > [![Open Power BI Dashboard](https://img.shields.io/badge/🚀%20Open%20Live%20Dashboard-Power%20BI%20Service-F2C811?style=for-the-badge&logo=powerbi&logoColor=black)](https://app.fabric.microsoft.com/view?r=eyJrIjoiMjJmZTcxZjEtMzY5NS00MGY4LWFmMWQtNTQ4MDg2Mzc5MjM4IiwidCI6IjM3MGZiM2I4LTMzMDYtNDg5MC05MDYzLWNjMDhiZTc4ODI1NyIsImMiOjEwfQ%3D%3D)
 
 ---
@@ -53,13 +54,16 @@ dbt-airflow-snowflake-etl/
 ├── .github/
 │   └── workflows/
 │       └── dbt-ci-cd.yml               # GitHub Actions CI (PR test) & CD (prod deploy)
+├── assets/
+│   └── airflow_cosmos_demo.png         # Airflow + Astronomer Cosmos DAG run screenshot
 ├── dags/
 │   ├── dbt/
 │   │   └── data_pipeline_project/      # dbt models (stg, int, fct), macros, tests, profiles.yml
 │   └── dbt_dag.py                      # Cosmos DbtDag orchestrating dbt models in Airflow
 ├── powerbi/
 │   ├── sales_orders_dashboard.pbit     # Power BI Template (version-controlled model & DAX)
-│   └── create_pbi_views.sql            # Snowflake SQL script for BI Star Schema views
+│   ├── create_pbi_views.sql            # Snowflake SQL script for BI Star Schema views
+│   └── screenshots/                    # Dashboard page previews
 ├── Dockerfile                          # Sets up isolated dbt virtual environment (dbt_venv)
 ├── requirements.txt                    # Astronomer Cosmos & Snowflake Airflow provider
 ├── .gitignore                          # Excludes heavy .pbix data binaries from Git
@@ -116,7 +120,7 @@ cd dbt-airflow-snowflake-etl
 ```bash
 astro dev start
 ```
-Once running, open the Airflow UI at `http://localhost:8080`.
+Once running, open the Airflow UI URL printed by Astro CLI (e.g., `http://localhost:8080`).
 
 ### 3. Configure Snowflake Connection
 In the Airflow UI, go to **Admin → Connections → + (Add)** and create a connection with:
@@ -130,7 +134,7 @@ In the Airflow UI, go to **Admin → Connections → + (Add)** and create a conn
 Enable and trigger **`dbt_dag`** in the Airflow UI. Astronomer Cosmos automatically parses the dbt project and renders each dbt model and test as an individual Airflow task.
 
 ### 5. Airflow Cosmos Demo
-<img width="926" height="529" alt="Airflow Cosmos DAG Demo" src="https://github.com/user-attachments/assets/789b4d8d-2983-4488-8403-0519ff79b8e2" />
+![Airflow Cosmos DAG Demo](assets/airflow_cosmos_demo.png)
 
 ---
 
