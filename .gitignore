@@ -16,3 +16,5 @@ airflow.db
 
 **/.astro/dbt_metadata.json
 **/.astro/*manifest*.slim.json
+# Ignore large Power BI data files (track .pbit template instead)
+*.pbix
