@@ -1,0 +1,42 @@
+services:
+  statsd-exporter:
+    image: prom/statsd-exporter:latest
+    container_name: airflow_statsd_exporter
+    restart: unless-stopped
+    command:
+      - "--statsd.mapping-config=/tmp/statsd_mapping.yml"
+    ports:
+      - "9125:9125/udp"
+      - "9102:9102"
+    volumes:
+      - ./statsd_mapping.yml:/tmp/statsd_mapping.yml:ro
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: airflow_prometheus
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      - statsd-exporter
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: airflow_grafana
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      # Tự động cài plugin Snowflake chính thức để query trực tiếp ACCOUNT_USAGE
+      GF_INSTALL_PLUGINS: grafana-snowflake-datasource
+    volumes:
+      - ./provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      - ./dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
