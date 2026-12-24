@@ -1,12 +1,14 @@
-# End-to-End Modern ELT Pipeline: dbt + Apache Airflow (Cosmos) + Snowflake + GitHub Actions CI/CD + Power BI
+# End-to-End Modern ELT Pipeline: dbt + Apache Airflow (Cosmos) + Snowflake + GitHub Actions CI/CD + Power BI + Grafana
 
 ![CI/CD](https://github.com/tuandnguyen99/dbt-airflow-snowflake-etl/actions/workflows/dbt-ci-cd.yml/badge.svg)
 ![Snowflake](https://img.shields.io/badge/Snowflake-29B5E8?style=flat&logo=snowflake&logoColor=white)
 ![dbt](https://img.shields.io/badge/dbt-FF694B?style=flat&logo=dbt&logoColor=white)
 ![Apache Airflow](https://img.shields.io/badge/Apache%20Airflow-017CEE?style=flat&logo=apacheairflow&logoColor=white)
 ![Power BI](https://img.shields.io/badge/Power%20BI-F2C811?style=flat&logo=powerbi&logoColor=black)
+![Grafana](https://img.shields.io/badge/Grafana-F46800?style=flat&logo=grafana&logoColor=white)
+![Prometheus](https://img.shields.io/badge/Prometheus-E6522C?style=flat&logo=prometheus&logoColor=white)
 
-An end-to-end **Modern Data Stack** project featuring automated **CI/CD** with **GitHub Actions**, modular SQL transformations & data quality testing with **dbt Core**, daily orchestration via **Apache Airflow & Astronomer Cosmos**, cloud warehousing on **Snowflake** (TPC-H dataset), and a live **Hybrid Executive + Analytical Dashboard** on **Microsoft Power BI / Fabric**.
+An end-to-end **Modern Data Stack** project featuring automated **CI/CD** with **GitHub Actions**, modular SQL transformations & data quality testing with **dbt Core**, daily orchestration via **Apache Airflow & Astronomer Cosmos**, real-time **Pipeline Observability** with **Grafana + Prometheus + StatsD**, cloud warehousing on **Snowflake** (TPC-H dataset), and a live **Hybrid Executive + Analytical Dashboard** on **Microsoft Power BI / Fabric**.
 
 > **Live Interactive Dashboard:**
 >
@@ -26,6 +28,7 @@ GitHub Actions CI (dbt build & data quality tests on isolated DBT_CI_PR_* schema
 GitHub Actions CD (dbt run & dbt test → Snowflake DBT_DB.DBT_SCHEMA via dbt_role)
         │
         ├──► Apache Airflow + Astronomer Cosmos (Automated Daily Orchestration in Docker)
+        │       └──► StatsD Exporter → Prometheus → Grafana (Real-Time Pipeline Observability)
         │
         ▼
 Snowflake BI Semantic Views (VW_PBI_DATE · VW_PBI_ORDERS · VW_PBI_ORDER_ITEMS)
@@ -43,6 +46,7 @@ Microsoft Power BI Service (Live Interactive Hybrid Dashboard)
 - **CI/CD Automation:** GitHub Actions (isolated PR schema testing + automated Production deployment)
 - **Orchestration:** Apache Airflow & Astronomer Cosmos (`DbtDag`)
 - **Containerization:** Docker & Astro CLI
+- **Pipeline Observability:** Grafana, Prometheus & StatsD Exporter (with `grafana-snowflake-datasource` plugin)
 - **Business Intelligence:** Microsoft Power BI Desktop & Power BI Service (Star Schema, DAX, Publish to Web)
 
 ---
@@ -55,11 +59,19 @@ dbt-airflow-snowflake-etl/
 │   └── workflows/
 │       └── dbt-ci-cd.yml               # GitHub Actions CI (PR test) & CD (prod deploy)
 ├── assets/
-│   └── airflow_cosmos_demo.png         # Airflow + Astronomer Cosmos DAG run screenshot
+│   ├── airflow_cosmos_demo.png         # Airflow + Astronomer Cosmos DAG run screenshot
+│   └── grafana_observability_dashboard.png  # Grafana real-time observability dashboard
 ├── dags/
 │   ├── dbt/
 │   │   └── data_pipeline_project/      # dbt models (stg, int, fct), macros, tests, profiles.yml
 │   └── dbt_dag.py                      # Cosmos DbtDag orchestrating dbt models in Airflow
+├── monitoring/
+│   ├── docker-compose.yml              # Grafana (:3000), Prometheus (:9090), StatsD Exporter (:9125/:9102)
+│   ├── prometheus.yml                  # Prometheus scrape configuration
+│   ├── statsd_mapping.yml              # Airflow 3 StatsD-to-Prometheus metric mapping
+│   ├── provisioning/                   # Auto-provisioned Prometheus datasource & dashboard provider
+│   └── dashboards/
+│       └── dbt_airflow_snowflake_dashboard.json  # Pre-built 10-panel Grafana dashboard for dbt_dag
 ├── powerbi/
 │   ├── sales_orders_dashboard.pbit     # Power BI Template (version-controlled model & DAX)
 │   ├── create_pbi_views.sql            # Snowflake SQL script for BI Star Schema views
@@ -100,6 +112,27 @@ Built on a single-direction **Star Schema** (`VW_PBI_DATE` 1→\* `VW_PBI_ORDERS
 
 1. **Page 1 — Executive Sales & Order Overview (`VW_PBI_ORDERS`):** Tracks macro KPIs (`Total Revenue`, `Gross Item Sales`, `Total Discount`, `Discount Rate %`, `Total Orders`, `AOV`), quarterly Revenue & Orders trend, Order Status distribution (`F`, `O`, `P`), Top 8 Customers, and Repeat Customer Rate.
 2. **Page 2 — Product & Discount Deep-Dive (`VW_PBI_ORDER_ITEMS`):** Enables analytical drill-down by `PART_KEY` with Top 10 Products, a 3-variable Scatter Plot (`Line Items` vs `Extended Price` vs `Total Discount`), and an order line-item detail table.
+
+---
+
+## Pipeline Observability (Grafana + Prometheus + StatsD)
+
+Real-time pipeline telemetry is exported from **Apache Airflow** via **StatsD**, scraped by **Prometheus**, and visualized in a pre-provisioned **Grafana** dashboard scoped specifically to `dbt_dag` ([`monitoring/dashboards/dbt_airflow_snowflake_dashboard.json`](monitoring/dashboards/dbt_airflow_snowflake_dashboard.json)).
+
+![Grafana Observability Dashboard](assets/grafana_observability_dashboard.png)
+
+### Tracked Metrics
+1. **Pipeline Health KPIs:** Task Success Rate (`%`), Failed dbt Tasks, Completed dbt Models/Tests, Succeeded DAG Runs, and live Airflow Scheduler Heartbeat status.
+2. **Model-Level Execution Performance:** End-to-End `dbt_dag` Run Duration (`Avg` & `p90`) and per-model/test execution times on Snowflake (`stg_tpch_orders`, `stg_tpch_line_items`, `int_order_items`, `fct_orders`).
+3. **System & Resource Health:** Task Queue Latency (`ms`), Completed Runs per dbt Model/Test, and Airflow Pool/Executor Slot capacity.
+4. **Snowflake Cost & Query Ready:** Pre-installs the official `grafana-snowflake-datasource` plugin for querying `SNOWFLAKE.ACCOUNT_USAGE` (`WAREHOUSE_METERING_HISTORY` & `QUERY_HISTORY`).
+
+### Start the Monitoring Stack
+```bash
+cd monitoring
+docker compose up -d
+```
+Then open Grafana at `http://localhost:3000` (auto-provisioned under **Dashboards → Data Engineering → `dbt_dag — Snowflake ETL Observability`**).
 
 ---
 
@@ -144,3 +177,4 @@ Enable and trigger **`dbt_dag`** in the Airflow UI. Astronomer Cosmos automatica
 - **Data Quality Guardrails:** dbt tests (`unique`, `not_null`, `accepted_values`, `relationships`) run automatically before changes reach Power BI, preserving a reliable Single Source of Truth.
 - **Git-Friendly BI Delivery:** Tracks lightweight `.pbit` templates and SQL view definitions in Git (excluding heavy `.pbix` binaries via `.gitignore`), paired with a live interactive Power BI Service link.
 - **Isolated dbt Environment & Model-Level Lineage:** `dbt-snowflake` runs inside a dedicated virtual environment (`dbt_venv`) in Docker, with Astronomer Cosmos exposing every dbt model and test as an individual Airflow task.
+- **Production-Grade Pipeline Observability:** Zero-touch Docker Compose monitoring stack (StatsD → Prometheus → Grafana) with auto-provisioned dashboards tracking model-level Snowflake execution times, queue latency, and scheduler health.
