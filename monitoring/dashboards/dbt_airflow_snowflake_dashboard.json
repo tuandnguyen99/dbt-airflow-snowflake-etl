@@ -220,7 +220,8 @@
       "fieldConfig": {
         "defaults": {
           "color": { "mode": "palette-classic" },
-          "custom": { "drawStyle": "line", "fillOpacity": 22, "lineWidth": 2, "pointSize": 6, "showPoints": "always", "spanNulls": true },
+          "custom": { "drawStyle": "line", "fillOpacity": 22, "lineWidth": 2, "pointSize": 5, "showPoints": "auto", "spanNulls": true },
+          "min": 0,
           "unit": "s",
           "decimals": 1
         }
@@ -232,8 +233,8 @@
       },
       "targets": [
         {
-          "expr": "airflow_dagrun_duration_success{dag_id=\"dbt_dag\", quantile=\"0.5\"}",
-          "legendFormat": "dbt_dag p50",
+          "expr": "airflow_dagrun_duration_success_sum{dag_id=\"dbt_dag\"} / airflow_dagrun_duration_success_count{dag_id=\"dbt_dag\"}",
+          "legendFormat": "dbt_dag Avg Duration",
           "refId": "A"
         },
         {
@@ -251,6 +252,7 @@
         "defaults": {
           "color": { "mode": "continuous-BlYlRd" },
           "min": 0,
+          "max": 20,
           "unit": "s",
           "decimals": 2
         }
@@ -261,17 +263,18 @@
         "displayMode": "gradient",
         "orientation": "horizontal",
         "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
-        "showUnfilled": true
+        "showUnfilled": true,
+        "valueMode": "color"
       },
       "targets": [
         {
-          "expr": "topk(10, max by (task_id) (airflow_task_duration{dag_id=\"dbt_dag\", quantile=\"0.9\"}))",
+          "expr": "topk(10, sum by (task_id) (airflow_task_duration_sum{dag_id=\"dbt_dag\"}) / sum by (task_id) (airflow_task_duration_count{dag_id=\"dbt_dag\"}))",
           "instant": true,
           "legendFormat": "{{task_id}}",
           "refId": "A"
         }
       ],
-      "title": "Snowflake dbt Model / Test Execution Time (p90)",
+      "title": "Snowflake dbt Model / Test Avg Execution Time (s)",
       "type": "bargauge"
     },
     {
@@ -287,26 +290,29 @@
         "defaults": {
           "color": { "mode": "continuous-GrYlRd" },
           "min": 0,
-          "unit": "s",
-          "decimals": 3
+          "max": 600,
+          "unit": "ms",
+          "decimals": 0
         }
       },
       "gridPos": { "h": 7, "w": 8, "x": 0, "y": 16 },
       "id": 8,
       "options": {
-        "displayMode": "lcd",
+        "displayMode": "gradient",
         "orientation": "horizontal",
-        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false },
+        "showUnfilled": true,
+        "valueMode": "color"
       },
       "targets": [
         {
-          "expr": "topk(8, max by (task_id) (airflow_task_queued_duration{dag_id=\"dbt_dag\", quantile=\"0.9\"}))",
+          "expr": "1000 * topk(8, sum by (task_id) (airflow_task_queued_duration_sum{dag_id=\"dbt_dag\"}) / sum by (task_id) (airflow_task_queued_duration_count{dag_id=\"dbt_dag\"}))",
           "instant": true,
           "legendFormat": "{{task_id}}",
           "refId": "A"
         }
       ],
-      "title": "dbt_dag Task Queue Latency (p90)",
+      "title": "dbt_dag Task Avg Queue Latency (ms)",
       "type": "bargauge"
     },
     {
